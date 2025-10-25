@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mobile Number Demo — Safe</title>
+  <style>
+    :root{--bg:#0f172a;--card:#0f172a;--panel:#0b1220;--accent:#7c3aed;--muted:#94a3b8;--glass:rgba(255,255,255,0.04)}
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial; margin:0; background:linear-gradient(180deg,#071129 0%, #071130 40%, #0b1220 100%); color:#e6eef8; -webkit-font-smoothing:antialiased}
+    .wrap{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:28px}
+    .card{width:100%; max-width:840px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:16px; box-shadow:0 10px 40px rgba(2,6,23,0.6); padding:28px; border:1px solid rgba(255,255,255,0.03)}
+    .header{display:flex; gap:18px; align-items:center}
+    .logo{width:64px; height:64px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,var(--accent),#4f46e5); color:#fff; font-weight:700; font-size:20px; box-shadow:0 8px 30px rgba(79,70,229,0.12); transform-origin:center; animation:logo-breathe 3s ease-in-out infinite}
+    @keyframes logo-breathe{0%{transform:scale(1)}50%{transform:scale(1.04)}100%{transform:scale(1)}}
+    h1{font-size:20px; margin:0}
+    p.lead{margin:6px 0 18px; color:var(--muted)}
+
+    .grid{display:grid; grid-template-columns:1fr 340px; gap:18px; align-items:start}
+    .panel{background:var(--panel); border-radius:12px; padding:16px; border:1px solid rgba(255,255,255,0.02)}
+
+    label{display:block; font-size:13px; margin-bottom:6px; color:var(--muted)}
+    input[type="tel"]{padding:12px 14px; border-radius:10px; border:1px solid rgba(255,255,255,0.04); outline:none; font-size:15px; background:transparent; color:inherit}
+    input[type="tel"]:focus{box-shadow:0 6px 20px rgba(124,58,237,0.12); border-color:rgba(124,58,237,0.6)}
+
+    .btn{padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:700}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#4f46e5); color:#fff}
+    .btn.ghost{background:transparent; color:var(--accent); border:1px solid rgba(124,58,237,0.14)}
+    .btn.small{padding:8px 10px; font-size:13px}
+
+    .note{margin-top:12px; font-size:13px; color:var(--muted)}
+    .muted{color:var(--muted)}
+
+    .result{margin-top:14px; padding:14px; border-radius:10px; background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02)); border:1px solid rgba(124,58,237,0.06); display:none}
+    .result h3{margin:0 0 6px}
+
+    .log-list{max-height:220px; overflow:auto; margin-top:8px}
+    .log-item{padding:8px; border-radius:8px; background:rgba(255,255,255,0.01); margin-bottom:8px; display:flex; justify-content:space-between; gap:12px}
+    .flex{display:flex; gap:8px}
+
+    /* confetti canvas overlay */
+    #confettiCanvas{position:fixed; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:9999}
+
+    @media (max-width:880px){ .grid{grid-template-columns:1fr} .logo{width:52px;height:52px} }
+  </style>
+</head>
+<body>
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <main class="card" role="main">
+      <div class="header">
+        <div class="logo">MD</div>
+        <div>
+          <h1>Mobile Number Demo — Safe / सुरक्षित</h1>
+          <p class="lead">This page validates a mobile number and lets you save/export the demo record locally. <strong>No network calls, no remote actions.</strong></p>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:16px">
+        <section class="panel">
+          <form id="mobileForm" autocomplete="off" novalidate>
+            <label for="mobile">Mobile number / मोबाइल नंबर</label>
+            <input id="mobile" name="mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="eg. 9876543210">
+            <div id="error" style="color:#ff7b7b; font-size:13px; margin-top:8px; display:none"></div>
+
+            <div style="display:flex; gap:8px; margin-top:12px">
+              <button type="submit" class="btn primary">Check / जाँच करें</button>
+              <button type="button" id="clearBtn" class="btn ghost">Clear / साफ़ करें</button>
+            </div>
+
+            <div class="note">You can save the single result as TXT or add to the local log to export as CSV later.</div>
+          </form>
+
+          <div class="result" id="result" aria-live="polite">
+            <h3 id="resTitle"></h3>
+            <p id="resBody"></p>
+
+            <div style="display:flex; gap:8px; margin-top:12px">
+              <button id="saveTxt" class="btn small ghost">Save as .txt</button>
+              <button id="addLog" class="btn small ghost">Add to local log</button>
+              <button id="downloadCsvNow" class="btn small primary">Export single as CSV</button>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel">
+          <h3 style="margin:0 0 8px">Local Log</h3>
+          <div class="muted" style="font-size:13px; margin-bottom:8px">Saved demo entries (stored in your browser). You can download all as CSV or clear the log.</div>
+
+          <div class="log-list" id="logList" aria-live="polite"></div>
+
+          <div style="display:flex; gap:8px; margin-top:12px">
+            <button id="downloadCsv" class="btn ghost">Download CSV</button>
+            <button id="clearLog" class="btn ghost">Clear Log</button>
+          </div>
+
+          <div style="margin-top:12px; font-size:12px; color:var(--muted)">IMPORTANT: This is a harmless demo. Your phone is <strong>NOT</strong> hacked. कोई भी नेटवर्क या रिमोट कार्रवाई नहीं की गई।</div>
+        </aside>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    // Utilities
+    function isValidIndianMobile(s){ return /^[6-9][0-9]{9}$/.test(s); }
+    function nowIso(){ return new Date().toISOString(); }
+
+    // DOM
+    const form = document.getElementById('mobileForm');
+    const mobileInput = document.getElementById('mobile');
+    const errorEl = document.getElementById('error');
+    const resultBox = document.getElementById('result');
+    const resTitle = document.getElementById('resTitle');
+    const resBody = document.getElementById('resBody');
+    const clearBtn = document.getElementById('clearBtn');
+    const saveTxtBtn = document.getElementById('saveTxt');
+    const addLogBtn = document.getElementById('addLog');
+    const downloadCsvNow = document.getElementById('downloadCsvNow');
+    const downloadCsv = document.getElementById('downloadCsv');
+    const clearLog = document.getElementById('clearLog');
+    const logList = document.getElementById('logList');
+
+    // Local log in localStorage
+    const LOG_KEY = 'mobile_demo_log_v1';
+    function loadLog(){ try{ return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch(e){ return []; } }
+    function saveLog(arr){ localStorage.setItem(LOG_KEY, JSON.stringify(arr)); }
+
+    function renderLog(){ const log = loadLog(); logList.innerHTML = '';
+      if(log.length === 0){ logList.innerHTML = '<div class="muted">No entries yet.</div>'; return; }
+      log.slice().reverse().forEach((item, i)=>{
+        const div = document.createElement('div'); div.className = 'log-item';
+        div.innerHTML = `<div><strong>${item.mobile}</strong><div class="muted" style="font-size:12px">${item.time}</div></div><div><button data-idx="${log.length-1-i}" class="btn small ghost">Delete</button></div>`;
+        logList.appendChild(div);
+      });
+    }
+
+    logList.addEventListener('click', function(e){ if(e.target.tagName === 'BUTTON'){ const idx = Number(e.target.dataset.idx); const log = loadLog(); log.splice(idx,1); saveLog(log); renderLog(); } });
+
+    // Form submit
+    form.addEventListener('submit', function(e){ e.preventDefault(); const val = mobileInput.value.trim(); errorEl.style.display='none'; resultBox.style.display='none';
+      if(!isValidIndianMobile(val)){
+        errorEl.textContent = 'Invalid number. Please enter a 10-digit Indian mobile number starting with 6-9.'; errorEl.style.display='block'; return;
+      }
+
+      const time = new Date().toLocaleString();
+      resTitle.textContent = 'Demo Result — नतीजा';
+      resBody.innerHTML = `Mobile number recorded: <strong>${val}</strong><br><br>`+
+                         `Timestamp: <em>${time}</em><br><br>`+
+                         `IMPORTANT: This is a harmless demo program. Your phone is <strong>NOT</strong> hacked and no actions were performed on your device.`;
+      resultBox.style.display = 'block';
+      fireConfetti();
+
+      // store lastResult for quick save/export
+      window.lastDemo = { mobile: val, time: time };
+    });
+
+    clearBtn.addEventListener('click', ()=>{ mobileInput.value=''; errorEl.style.display='none'; resultBox.style.display='none'; mobileInput.focus(); });
+
+    // Save .txt for single result
+    saveTxtBtn.addEventListener('click', ()=>{
+      if(!window.lastDemo){ alert('No demo result to save. Run Check first.'); return; }
+      const blob = new Blob([`Mobile: ${window.lastDemo.mobile}
+Time: ${window.lastDemo.time}
+NOTE: Demo only - not a hack.`], {type:'text/plain'});
+      const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `mobile-demo-${window.lastDemo.mobile}.txt`; link.click(); URL.revokeObjectURL(link.href);
+    });
+
+    // Export single as CSV
+    downloadCsvNow.addEventListener('click', ()=>{
+      if(!window.lastDemo){ alert('No demo result to export. Run Check first.'); return; }
+      const csv = `mobile,time
+"${window.lastDemo.mobile}","${window.lastDemo.time}"
+`;
+      const blob = new Blob([csv], {type:'text/csv'});
+      const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `mobile-demo-${window.lastDemo.mobile}.csv`; link.click(); URL.revokeObjectURL(link.href);
+    });
+
+    // Add to local log
+    addLogBtn.addEventListener('click', ()=>{
+      if(!window.lastDemo){ alert('No demo result to add. Run Check first.'); return; }
+      const log = loadLog(); log.push(window.lastDemo); saveLog(log); renderLog();
+    });
+
+    // Download CSV of entire log
+    downloadCsv.addEventListener('click', ()=>{
+      const log = loadLog(); if(log.length===0){ alert('No entries to export.'); return; }
+      let csv = 'mobile,time
+';
+      log.forEach(item=>{ csv += `"${item.mobile}","${item.time}"
+`; });
+      const blob = new Blob([csv], {type:'text/csv'});
+      const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `mobile-demo-log.csv`; link.click(); URL.revokeObjectURL(link.href);
+    });
+
+    clearLog.addEventListener('click', ()=>{ if(confirm('Clear all saved entries from local log?')){ saveLog([]); renderLog(); } });
+
+    // keep input numeric only
+    mobileInput.addEventListener('input', function(){ this.value = this.value.replace(/[^0-9]/g,'').slice(0,10); });
+    mobileInput.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); form.dispatchEvent(new Event('submit')); } });
+
+    // initial render
+    renderLog();
+
+    /* --- small confetti animation (no libraries) --- */
+    const c = document.getElementById('confettiCanvas'); const ctx = c.getContext('2d'); let confetti = [];
+    function resizeCanvas(){ c.width = window.innerWidth; c.height = window.innerHeight; }
+    window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+    function createConfetti(){ const colors = ['#ff7b7b','#ffd166','#4fd1c5','#7c3aed','#60a5fa']; for(let i=0;i<60;i++){ confetti.push({ x: Math.random()*c.width, y: -20 - Math.random()*c.height, r: 6+Math.random()*8, d: Math.random()*0.03+0.02, tilt: Math.random()*Math.PI, color: colors[Math.floor(Math.random()*colors.length)], vx: -1 + Math.random()*2, vy: 2 + Math.random()*4 }); } }
+    function updateConfetti(){ for(let p of confetti){ p.x += p.vx; p.y += p.vy; p.tilt += 0.1; p.vy += 0.03; } confetti = confetti.filter(p => p.y < c.height+50); }
+    function drawConfetti(){ ctx.clearRect(0,0,c.width,c.height); for(let p of confetti){ ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.tilt); ctx.fillStyle = p.color; ctx.fillRect(-p.r/2, -p.r/2, p.r, p.r*0.6); ctx.restore(); } }
+    let confettiAnimId = null;
+    function runConfetti(){ if(confettiAnimId) cancelAnimationFrame(confettiAnimId); createConfetti(); (function tick(){ updateConfetti(); drawConfetti(); if(confetti.length>0){ confettiAnimId = requestAnimationFrame(tick); } else { cancelAnimationFrame(confettiAnimId); confettiAnimId = null; ctx.clearRect(0,0,c.width,c.height); } })(); }
+
+    // Fire confetti with small duration
+    function fireConfetti(){ createConfetti(); runConfetti(); }
+  </script>
+</body>
+</html>
